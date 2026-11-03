@@ -1,4 +1,5 @@
 import time
+import asyncio
 import os
 from config.logger import setup_logging
 from typing import Optional, Tuple, List
@@ -16,6 +17,10 @@ class ASRProvider(ASRProviderBase):
         self.api_key = config.get("api_key")
         self.api_url = config.get("base_url")
         self.model = config.get("model_name")        
+        self.connect_timeout = float(config.get("connect_timeout", 5))
+        self.read_timeout = float(config.get("read_timeout", 20))
+        if self.connect_timeout <= 0 or self.read_timeout <= 0:
+            raise ValueError("ASR request timeouts must be positive")
         self.output_dir = config.get("output_dir")
         self.delete_audio_file = delete_audio_file
 
@@ -48,11 +53,13 @@ class ASRProvider(ASRProviderBase):
                 }
 
                 start_time = time.time()
-                response = requests.post(
+                response = await asyncio.to_thread(
+                    requests.post,
                     self.api_url,
                     files=files,
                     data=data,
-                    headers=headers
+                    headers=headers,
+                    timeout=(self.connect_timeout, self.read_timeout),
                 )
                 logger.bind(tag=TAG).debug(
                     f"语音识别耗时: {time.time() - start_time:.3f}s | 结果: {response.text}"
