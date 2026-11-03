@@ -12,6 +12,8 @@ class VLLMProvider(VLLMProviderBase):
     def __init__(self, config):
         self.model_name = config.get("model_name")
         self.api_key = config.get("api_key")
+        # Preserve the default while allowing multilingual or automatic replies.
+        self.response_language = config.get("response_language", "Chinese")
         if "base_url" in config:
             self.base_url = config.get("base_url")
         else:
@@ -40,7 +42,8 @@ class VLLMProvider(VLLMProviderBase):
         self.client = openai.OpenAI(api_key=self.api_key, base_url=self.base_url)
 
     def response(self, question, base64_image):
-        question = question + "(请使用中文回复)"
+        if self.response_language and self.response_language != "auto":
+            question = question + f"\nPlease respond in {self.response_language}."
         try:
             messages = [
                 {
